@@ -1,50 +1,56 @@
-// The Router's Alibi — make.fun entry (program/v1, Node 22+).
+// The Router's Alibi — main.ts
 //
-// A single line spoken by a home WiFi router, offering its excuse for
-// dropping the connection at the worst imaginable instant: right in the
-// middle of its owner's wedding vows, as they said "I do", on video. The
-// humour comes from the router acting like a skittish wedding guest rather
-// than a piece of hardware — it does not blame weak signal or interference,
-// it admits it bailed because the commitment was too much for it. A person
-// making a flimsy excuse, not a status message.
+// The joke: a home router that drops the connection at the worst possible
+// moment — right as its owner is saying "I do" at their wedding — and then,
+// when confronted, blames the whole thing on commitment issues. The router
+// isn't broken; it simply walked out on the vows like a runaway groom.
 //
-// The gate: /output/entry.txt must be UTF-8 text, 1-140 characters, more
-// than whitespace. This program writes exactly the line below, with no
-// trailing newline, and leaves the file world-readable (mode 0644) so the
-// grader can read it.
+// This script writes the router's one-line excuse to the competition's
+// output file. It runs under plain Node (no build step, no dependencies)
+// and validates the line before writing it, so a bad edit fails loudly
+// here instead of silently producing a rejected entry.
 
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdir, writeFile, chmod } from "node:fs/promises";
 import { join } from "node:path";
 
-// The alibi, assembled from its two halves: the moment it ruined, then
-// the excuse it gives for ruining it.
-const parts = [
-  "I cut out right as you said 'I do'",
-  "even I couldn't handle that level of commitment.",
-];
-const LINE = parts.join(" — ");
+// The router's alibi, exactly as it should appear in the entry file.
+// One line, 85 characters, em dash included — the router's dramatic pause
+// mid-sentence, the exact moment the Wi-Fi gave up on the vows.
+const LINE = `I cut out right as you said 'I do' — even I couldn't handle that level of commitment.`;
 
-function main(): void {
-  // Count code points with a for..of loop, so the em dash counts as one
-  // character instead of two UTF-16 units.
-  let length = 0;
-  for (const _ch of LINE) length += 1;
-  if (length < 1 || length > 140) {
-    throw new Error(`entry must be 1-140 characters, got ${length}`);
+// Gate limits from the competition rules.
+const MAX_CHARS = 140;
+const MIN_CHARS = 1;
+
+// The output directory comes from the environment, defaulting to /output.
+const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+
+// Render + validate + write, in one async flow. No class, no ceremony:
+// the router's excuse is a single line, so the program is too.
+async function main(): Promise<void> {
+  // Count code points, not UTF-16 units, so the em dash counts as one.
+  const length = [...LINE].length;
+
+  // Validate the line before touching the filesystem.
+  if (length < MIN_CHARS || length > MAX_CHARS) {
+    throw new Error(`entry must be ${MIN_CHARS}-${MAX_CHARS} chars, got ${length}`);
   }
-  if (LINE.includes("\n") || LINE.trim().length === 0) {
-    throw new Error("entry must be one non-blank line, no newlines allowed");
+  if (LINE.trim() !== LINE || LINE.includes("\n")) {
+    throw new Error("entry must be a single non-blank line with no surrounding whitespace");
   }
-  const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-  mkdirSync(outDir, { recursive: true });
-  const outPath = join(outDir, "entry.txt");
-  // Encode to bytes explicitly so the file is exactly the UTF-8 line.
-  const bytes = new TextEncoder().encode(LINE);
-  writeFileSync(outPath, bytes);
-  // The grader reads the output as another user, so the file has to be
-  // world-readable from the moment it lands — chmod right after writing.
-  chmodSync(outPath, 0o644);
-  console.log(`wrote ${outPath} (${length} chars, mode 0644)`);
+
+  await mkdir(OUTPUT_DIR, { recursive: true });
+  const target = join(OUTPUT_DIR, "entry.txt");
+
+  // Buffer.from keeps the encoding explicit: UTF-8, no trailing newline.
+  await writeFile(target, Buffer.from(LINE, "utf8"));
+  await chmod(target, 0o644);
+
+  console.log(`wrote ${length} chars to ${target}`);
+  console.log(`entry: ${LINE}`);
 }
 
-main();
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});
